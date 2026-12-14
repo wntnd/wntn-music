@@ -17,7 +17,8 @@ export default function SearchPage() {
   const q = params.get("q") ?? "";
   const [input, setInput] = useState(q);
   const [result, setResult] = useState<SearchResult | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const { addToQueue } = usePlayer();
   useTitle(q.trim() ? `поиск: ${q}` : "поиск");
 
@@ -25,28 +26,26 @@ export default function SearchPage() {
   useEffect(() => setInput(q), [q]);
 
   useEffect(() => {
-    if (!q.trim()) {
-      setResult(null);
-      return;
-    }
-    setLoading(true);
+    setResult(null);
+    setFailed(false);
+    if (!q.trim()) return;
     let alive = true;
     // debounce: typing shouldn't fire a request per keystroke
     const t = setTimeout(() => {
       searchApi
         .query(q)
         .then((r) => alive && setResult(r))
-        .catch(() => alive && setResult(null))
-        .finally(() => alive && setLoading(false));
+        .catch(() => alive && setFailed(true));
     }, 250);
     return () => {
       alive = false;
       clearTimeout(t);
     };
-  }, [q]);
+  }, [q, attempt]);
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (failed) setAttempt((n) => n + 1);
     setParams(input.trim() ? { q: input.trim() } : {}, { replace: true });
   };
 
@@ -79,7 +78,16 @@ export default function SearchPage() {
       {!q.trim() && (
         <p className="text-sm text-muted">начни печатать — найду треки, артистов и альбомы</p>
       )}
-      {q.trim() && !loading && found === 0 && (
+      {q.trim() && failed && (
+        <p role="alert" className="text-sm text-muted">
+          не удалось выполнить поиск.{' '}
+          <button type="button" className="underline" onClick={() => setAttempt((n) => n + 1)}>
+            повторить
+          </button>
+        </p>
+      )}
+      {q.trim() && !failed && !result && <p role="status" className="text-sm text-muted">ищу…</p>}
+      {q.trim() && result && found === 0 && (
         <p className="text-sm text-muted">ничего не нашлось по «{q}»</p>
       )}
 
@@ -99,7 +107,7 @@ export default function SearchPage() {
                   name={a.name}
                   className="transition-transform group-hover:scale-105"
                 />
-                <span className="min-w-0">
+                <span className="w-full min-w-0">
                   <span className="block truncate text-sm font-medium group-hover:underline">
                     {a.name}
                   </span>

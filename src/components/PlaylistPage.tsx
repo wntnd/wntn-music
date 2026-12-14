@@ -109,7 +109,7 @@ export default function PlaylistPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-end gap-4">
+      <div className="flex flex-col items-start gap-4 min-[480px]:flex-row min-[480px]:items-end">
         <EditableImage
           src={cover}
           canEdit={isOwner}
@@ -121,15 +121,15 @@ export default function PlaylistPage() {
           className="h-32 w-32 shrink-0"
           label="сменить обложку"
         />
-        <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex w-full min-w-0 flex-col gap-1">
           <p className="flex items-center gap-1.5 text-xs uppercase tracking-wide text-muted">
             {isPublic ? <IconWorld size={13} /> : <IconLock size={13} />}
             {isPublic ? "публичный плейлист" : "приватный плейлист"}
           </p>
-          <h1 className="truncate font-display text-3xl">{title || "плейлист"}</h1>
+          <h1 className="line-clamp-2 font-display text-2xl sm:text-3xl">{title || "плейлист"}</h1>
           {description && <p className="max-w-lg text-sm text-muted">{description}</p>}
           <p className="text-sm text-muted">{rows.length} треков</p>
-          <div className="mt-1 flex items-center gap-2">
+          <div className="mt-1 flex flex-wrap items-center gap-2">
             <button
               onClick={() => playable[0] && play(playable[0], playable)}
               disabled={!playable.length}

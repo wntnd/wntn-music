@@ -42,7 +42,7 @@ export default function Home() {
   const [albums, setAlbums] = useState<HomeAlbum[]>([]);
   const [playlists, setPlaylists] = useState<HomePlaylist[]>([]);
   const [popular, setPopular] = useState<HomePopularTrack[]>([]);
-  const [stats, setStats] = useState({ tracks: 0, artists: 0, albums: 0 });
+  const [stats, setStats] = useState<CatalogStats | null>(null);
   useTitle(null);
 
   useEffect(() => {
@@ -53,7 +53,7 @@ export default function Home() {
         setAlbums(h.albums);
         setPlaylists(h.playlists);
         setPopular(h.popular ?? []);
-        setStats(h.stats ?? { tracks: 0, artists: 0, albums: 0 });
+        setStats(h.stats ?? null);
       })
       .catch(() => {});
   }, []);
@@ -87,7 +87,7 @@ export default function Home() {
                   name={a.name}
                   className="transition-transform group-hover:scale-105"
                 />
-                <div className="min-w-0">
+                <div className="w-full min-w-0">
                   <p className="truncate text-sm font-medium group-hover:underline">{a.name}</p>
                   <p className="text-xs text-muted">
                     {a.trackCount} {plural(a.trackCount, "трек", "трека", "треков")}
@@ -195,12 +195,14 @@ export default function Home() {
   );
 }
 
+type CatalogStats = { tracks: number; artists: number; albums: number };
+
 function Hero({
   popular,
   stats,
 }: {
   popular: Track[];
-  stats: { tracks: number; artists: number; albums: number };
+  stats: CatalogStats | null;
 }) {
   const { play, current, isPlaying, toggle } = usePlayer();
   const lead = popular[0];
@@ -224,17 +226,19 @@ function Hero({
           <p className="max-w-md text-sm text-muted">
             музыка своих — треки, альбомы и плейлисты, которые мы делаем сами
           </p>
-          <div className="flex flex-wrap gap-2 text-xs text-muted">
-            <span className="rounded-card border border-border bg-bg/60 px-2 py-1">
-              {stats.tracks} {plural(stats.tracks, "трек", "трека", "треков")}
-            </span>
-            <span className="rounded-card border border-border bg-bg/60 px-2 py-1">
-              {stats.artists} {plural(stats.artists, "артист", "артиста", "артистов")}
-            </span>
-            <span className="rounded-card border border-border bg-bg/60 px-2 py-1">
-              {stats.albums} {plural(stats.albums, "альбом", "альбома", "альбомов")}
-            </span>
-          </div>
+          {stats && (
+            <div className="flex flex-wrap gap-2 text-xs text-muted">
+              <span className="rounded-card border border-border bg-bg/60 px-2 py-1">
+                {stats.tracks} {plural(stats.tracks, "трек", "трека", "треков")}
+              </span>
+              <span className="rounded-card border border-border bg-bg/60 px-2 py-1">
+                {stats.artists} {plural(stats.artists, "артист", "артиста", "артистов")}
+              </span>
+              <span className="rounded-card border border-border bg-bg/60 px-2 py-1">
+                {stats.albums} {plural(stats.albums, "альбом", "альбома", "альбомов")}
+              </span>
+            </div>
+          )}
           {lead && (
             <button
               onClick={() => (playingLead ? toggle() : play(lead, popular))}
@@ -257,7 +261,7 @@ function Hero({
           <Link
             to={trackPath(lead)}
             viewTransition
-            className="group flex items-center gap-3 self-start rounded-card border border-border bg-bg/70 p-2 backdrop-blur md:self-end"
+            className="group flex min-w-0 max-w-full items-center gap-3 self-start rounded-card md:max-w-[45%] border border-border bg-bg/70 p-2 backdrop-blur md:self-end"
           >
             <img src={lead.cover} alt="" className="h-14 w-14 rounded-md object-cover" />
             <div className="min-w-0">
@@ -278,7 +282,7 @@ function PopularRail({ tracks }: { tracks: Track[] }) {
   return (
     <section className="flex flex-col gap-3">
       <h2 className="font-display text-xl">популярные треки</h2>
-      <ul className="grid gap-x-6 md:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-x-6 md:grid-cols-2">
         {tracks.map((t, i) => (
           <TrackRow
             key={t.id}

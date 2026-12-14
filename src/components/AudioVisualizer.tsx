@@ -55,7 +55,7 @@ export default function AudioVisualizer({
       const h = canvas.clientHeight;
       ctx.clearRect(0, 0, w, h);
 
-      const gap = 2;
+      const gap = Math.min(2, w / (2 * bars));
       const bw = (w - gap * (bars - 1)) / bars;
       const on = playingRef.current;
 

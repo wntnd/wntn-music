@@ -193,7 +193,7 @@ export default function TrackMenu({ track }: { track: Track }) {
                 icon={<IconMicrophone2 size={16} />}
                 onClick={() => {
                   close();
-                  navigate(`/artist/${slugify(track.author)}`);
+                  navigate(`/artist/${track.authorSlug || slugify(track.author)}`);
                 }}
               >
                 к артисту

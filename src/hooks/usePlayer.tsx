@@ -69,15 +69,27 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     audioRef.current = new Audio();
   }
 
-  const [queue, setQueue] = useState<Track[]>([]);
-  const [index, setIndex] = useState(-1);
+  const [{ queue, index, order }, setPlayback] = useState<{
+    queue: Track[];
+    index: number;
+    order: string[] | null;
+  }>({ queue: [], index: -1, order: null });
+
+  function setIndex(index: number) {
+    setPlayback((state) => ({ ...state, index }));
+  }
+
+  function replaceQueue(queue: Track[], index: number) {
+    const shuffled = shuffledOrder(queue.length, index).map((i) => queue[i].id);
+    setPlayback((state) => ({ queue, index, order: state.order ? shuffled : null }));
+  }
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   // restored from localStorage; writes are debounced so a slider drag doesn't
   // hammer storage on every pointer move
   const [volume, setVol] = useState(() => {
-    const saved = Number(localStorage.getItem("volume"));
+    const saved = Number(localStorage.getItem("volume") ?? 1);
     return Number.isFinite(saved) && saved >= 0 && saved <= 1 ? saved : 1;
   });
   // cached locally so the very first message isn't missed while /auth/me loads
@@ -87,11 +99,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const current = index >= 0 ? queue[index] ?? null : null;
 
-  // Shuffle is a *permutation of the queue*, not a dice roll per skip. Rolling
-  // a random index every next() replayed tracks and skipped others forever, and
-  // left prev() with nothing to walk back through.
-  const [shuffleOrder, setShuffleOrder] = useState<number[] | null>(null);
-  const shuffle = shuffleOrder !== null;
+  const shuffle = order !== null;
   const [repeat, setRepeat] = useState<RepeatMode>("off");
 
   const tabId = useRef(Math.random().toString(36).slice(2));
@@ -157,8 +165,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       }
       if (msg.type === "state" && syncRef.current === "full") {
         mirroredId.current = msg.queue[msg.index]?.id ?? null;
-        setQueue(msg.queue);
-        setIndex(msg.index);
+        replaceQueue(msg.queue, msg.index);
         // the other tab keeps the audio; mirror position without stealing playback
         if (audioRef.current && Math.abs(audioRef.current.currentTime - msg.time) > 2)
           audioRef.current.currentTime = msg.time;
@@ -190,18 +197,21 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPlaying, index]);
 
-  // a shuffled order is a permutation of *this* queue — reshuffle when the
-  // queue grows or shrinks, otherwise it points at indices that moved
-  const indexRef = useRef(index);
-  indexRef.current = index;
-  useEffect(() => {
-    setShuffleOrder((o) => (o === null ? null : shuffledOrder(queue.length, indexRef.current)));
-  }, [queue.length]);
-
   // load + play whenever the current track changes
   useEffect(() => {
     const audio = audioRef.current;
-    if (!audio || !current) return;
+    if (!audio) return;
+    if (!current) {
+      wantPlay.current = false;
+      mirroredId.current = null;
+      audio.pause();
+      audio.removeAttribute("src");
+      audio.load();
+      setIsPlaying(false);
+      setCurrentTime(0);
+      setDuration(0);
+      return;
+    }
     // the previous track's position and length would otherwise stay on screen
     // until loadedmetadata fires — a visible jump on every skip
     setCurrentTime(0);
@@ -240,13 +250,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   function play(track: Track, q?: Track[]) {
     const list = q && q.length ? q : queue.length ? queue : [track];
     const i = list.findIndex((t) => t.id === track.id);
-    if (i === -1) {
-      setQueue([track]);
-      setIndex(0);
-    } else {
-      setQueue(list);
-      setIndex(i);
-    }
+    if (i === -1) replaceQueue([track], 0);
+    else if (list === queue) setIndex(i);
+    else replaceQueue(list, i);
   }
 
   function toggle() {
@@ -257,14 +263,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }
 
   // The play order: the queue as-is, or the shuffled permutation when on.
-  const playOrder = shuffleOrder ?? queue.map((_, i) => i);
-  const orderPos = playOrder.indexOf(index);
-  const atOrderEnd = orderPos === playOrder.length - 1;
+  const orderPos = order && current ? order.indexOf(current.id) : index;
+  const atOrderEnd = orderPos === queue.length - 1;
 
   function step(dir: 1 | -1) {
     if (!queue.length) return index;
-    if (orderPos === -1) return playOrder[dir === 1 ? 0 : playOrder.length - 1] ?? index;
-    return playOrder[(orderPos + dir + playOrder.length) % playOrder.length];
+    const pos = (orderPos + dir + queue.length) % queue.length;
+    return order ? queue.findIndex((t) => t.id === order[pos]) : pos;
   }
 
   function next() {
@@ -274,7 +279,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   // called when a track ends: repeat "one" replays, "off" stops at the last track
   function onTrackEnd() {
     const audio = audioRef.current;
-    if (repeat === "one" && audio) {
+    if (audio && (repeat === "one" || (repeat === "all" && queue.length === 1))) {
       audio.currentTime = 0;
       void audio.play().catch(() => {});
       return;
@@ -321,68 +326,71 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   }
 
   function addToQueue(track: Track) {
-    setQueue((q) => {
-      if (q.some((t) => t.id === track.id)) return q;
-      if (!q.length) setIndex(0);
-      return [...q, track];
+    setPlayback((state) => {
+      const { queue, index, order } = state;
+      if (queue.some((t) => t.id === track.id)) return state;
+      return {
+        queue: [...queue, track],
+        index: queue.length ? index : 0,
+        order: order && [...order, track.id],
+      };
     });
   }
 
-  // insert right after the current track ("play next" in the queue menu)
   function playNext(track: Track) {
-    setQueue((q) => {
-      if (!q.length) {
-        setIndex(0);
-        return [track];
-      }
-      const without = q.filter((t) => t.id !== track.id);
-      // removing an earlier track shifts the current one back by one
-      const removedBefore = q.findIndex((t) => t.id === track.id);
-      const at = removedBefore !== -1 && removedBefore < index ? index - 1 : index;
-      if (at !== index) setIndex(at);
-      return [...without.slice(0, at + 1), track, ...without.slice(at + 1)];
+    setPlayback((state) => {
+      const { queue, index, order } = state;
+      const active = queue[index];
+      if (active?.id === track.id) return state;
+      const next = queue.filter((t) => t.id !== track.id);
+      const at = next.indexOf(active);
+      next.splice(at + 1, 0, track);
+      const shuffled = order && order.filter((id) => id !== track.id);
+      if (shuffled) shuffled.splice(shuffled.indexOf(active?.id) + 1, 0, track.id);
+      return { queue: next, index: Math.max(0, at), order: shuffled };
     });
   }
 
   function removeFromQueue(i: number) {
-    setQueue((q) => {
-      if (i < 0 || i >= q.length) return q;
-      const next = q.filter((_, n) => n !== i);
-      if (i < index) setIndex((cur) => cur - 1);
-      else if (i === index) setIndex((cur) => (cur >= next.length ? next.length - 1 : cur));
-      return next;
+    setPlayback((state) => {
+      const { queue, index, order } = state;
+      if (i < 0 || i >= queue.length) return state;
+      const next = queue.filter((_, n) => n !== i);
+      const shuffled = order && order.filter((id) => id !== queue[i].id);
+      let selected = i < index ? index - 1 : Math.min(index, next.length - 1);
+      if (i === index && order && shuffled?.length) {
+        const pos = Math.min(order.indexOf(queue[i].id), shuffled.length - 1);
+        selected = next.findIndex((t) => t.id === shuffled[pos]);
+      }
+      return { queue: next, index: selected, order: shuffled };
     });
   }
 
-  // Reorder by dragging in the queue. The playing track keeps playing: its
-  // index follows the move rather than the position staying put.
   function moveInQueue(from: number, to: number) {
-    setQueue((q) => {
-      if (from === to || from < 0 || to < 0 || from >= q.length || to >= q.length) return q;
-      const next = [...q];
+    setPlayback((state) => {
+      const { queue, index } = state;
+      if (from === to || from < 0 || to < 0 || from >= queue.length || to >= queue.length) return state;
+      const next = [...queue];
       const [row] = next.splice(from, 1);
       next.splice(to, 0, row);
-      setIndex((cur) => {
-        if (cur === from) return to;
-        if (from < cur && to >= cur) return cur - 1;
-        if (from > cur && to <= cur) return cur + 1;
-        return cur;
-      });
-      return next;
+      return { ...state, queue: next, index: next.indexOf(queue[index]) };
     });
   }
 
   function clearQueue() {
-    setQueue([]);
-    setIndex(-1);
-    audioRef.current?.pause();
+    replaceQueue([], -1);
   }
 
   // Media Session API: system now-playing UI (Chrome flyout, lock screen,
   // notification shade) + bluetooth headset button gestures (play/pause,
   // next/prev track, seek) all route through these handlers instead of the page.
   useEffect(() => {
-    if (!("mediaSession" in navigator) || !current) return;
+    if (!("mediaSession" in navigator)) return;
+    if (!current) {
+      navigator.mediaSession.metadata = null;
+      navigator.mediaSession.setPositionState?.();
+      return;
+    }
     navigator.mediaSession.metadata = new MediaMetadata({
       title: current.title,
       artist: current.author,
@@ -399,8 +407,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!("mediaSession" in navigator)) return;
-    navigator.mediaSession.playbackState = isPlaying ? "playing" : "paused";
-  }, [isPlaying]);
+    navigator.mediaSession.playbackState = !current ? "none" : isPlaying ? "playing" : "paused";
+  }, [current, isPlaying]);
 
   useEffect(() => {
     if (!("mediaSession" in navigator)) return;
@@ -472,8 +480,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       localStorage.setItem("playbackSync", m);
     },
     shuffle,
-    toggleShuffle: () =>
-      setShuffleOrder((o) => (o ? null : shuffledOrder(queue.length, index))),
+    toggleShuffle: () => {
+      const shuffled = shuffledOrder(queue.length, index).map((i) => queue[i].id);
+      setPlayback((state) => ({ ...state, order: state.order ? null : shuffled }));
+    },
     repeat,
     cycleRepeat: () =>
       setRepeat((r) => (r === "off" ? "all" : r === "all" ? "one" : "off")),

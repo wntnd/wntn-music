@@ -56,12 +56,12 @@ export default function App() {
       // mini player when something is loaded — no dead strip when neither is.
       className={
         "min-h-screen " +
-        (current ? "pb-[132px] md:pb-28" : "pb-20 md:pb-8")
+        (current ? "pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-28" : "pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-8")
       }
     >
       <header className="glass sticky top-0 z-30 border-b border-border bg-bg/90 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3">
-          <Link to="/" className="font-display text-xl tracking-tight">
+          <Link to="/" className="font-display text-base tracking-tight min-[360px]:text-xl">
             wntn<span className="text-accent">.</span>music
           </Link>
           <div className="flex items-center gap-2">
@@ -69,7 +69,7 @@ export default function App() {
               to="/search"
               aria-label="поиск"
               title="поиск"
-              className="grid h-9 w-9 place-items-center rounded-full text-muted transition-colors hover:bg-surface-hover hover:text-text"
+              className="hidden h-9 w-9 place-items-center rounded-full text-muted min-[360px]:grid transition-colors hover:bg-surface-hover hover:text-text"
             >
               <IconSearch size={18} />
             </Link>

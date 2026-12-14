@@ -85,6 +85,7 @@ export default function TrackPage() {
     shortId: detail.shortId,
     title: detail.title,
     author: detail.author,
+    authorSlug: detail.authorSlug,
     cover,
     description: "",
     song,
@@ -115,7 +116,7 @@ export default function TrackPage() {
         <div>
           <h1 className="font-display text-2xl leading-tight">{detail.title}</h1>
           <p className="text-sm text-muted">
-            <Link to={`/artist/${slugify(detail.author)}`} className="hover:underline">
+            <Link to={`/artist/${detail.authorSlug || slugify(detail.author)}`} className="hover:underline">
               {detail.author}
             </Link>
             {detail.features?.length > 0 && (

@@ -91,9 +91,9 @@ export default function ArtistPage() {
           className="vt-cover shadow-lg"
         />
 
-        <div className="flex min-w-0 flex-col items-center gap-3 sm:items-start">
+        <div className="flex min-w-0 max-w-full flex-col items-center gap-3 sm:items-start">
           <p className="text-xs uppercase tracking-wide text-muted">исполнитель</p>
-          <h1 className="text-center font-display text-4xl leading-tight sm:text-left">{name}</h1>
+          <h1 className="max-w-full text-center font-display text-2xl leading-tight sm:text-left sm:text-4xl">{name}</h1>
 
           <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-muted sm:justify-start">
             <span className="flex items-center gap-1 rounded-card border border-border bg-surface px-2 py-1">
@@ -154,7 +154,7 @@ export default function ArtistPage() {
         </div>
       </header>
 
-      <div className="grid gap-8 lg:grid-cols-[1fr_260px]">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_260px]">
         <section className="flex min-w-0 flex-col gap-3">
           <h2 className="font-display text-xl">популярные треки</h2>
           {loading ? (

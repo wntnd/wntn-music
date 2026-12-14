@@ -4,6 +4,7 @@ export type Track = {
   shortId?: string | null;
   title: string;
   author: string;
+  authorSlug?: string;
   cover: string;
   description: string;
   song: string;
@@ -70,6 +71,7 @@ type ApiTrack = {
   title: string;
   cover: string | null;
   author: string;
+  authorSlug?: string;
   song: string | null;
   plays?: number;
   duration?: number | null;
@@ -82,6 +84,7 @@ export const toTrack = (r: ApiTrack): Track => ({
   shortId: r.shortId,
   title: r.title,
   author: r.author,
+  authorSlug: r.authorSlug,
   cover: r.cover ?? "/covers/default.jpg",
   description: "",
   song: r.song as string,

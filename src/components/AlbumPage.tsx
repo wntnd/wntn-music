@@ -70,6 +70,7 @@ export default function AlbumPage() {
       id: t.id,
       title: t.title,
       author: album.artistName,
+      authorSlug: album.artistSlug,
       cover: t.cover ?? album.cover ?? "/covers/default.jpg",
       description: "",
       song: t.song as string,
@@ -80,7 +81,7 @@ export default function AlbumPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-end gap-4">
+      <div className="flex flex-col items-start gap-4 min-[480px]:flex-row min-[480px]:items-end">
         <EditableImage
           src={album.cover}
           canEdit={album.canManage}
@@ -91,15 +92,15 @@ export default function AlbumPage() {
           className="h-36 w-36 shrink-0"
           label="сменить обложку"
         />
-        <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex w-full min-w-0 flex-col gap-1">
           <p className="text-xs uppercase tracking-wide text-muted">
             {TYPE_RU[album.type] ?? album.type}
             {year && ` · ${year}`}
           </p>
-          <h1 className="truncate font-display text-3xl">{album.title}</h1>
+          <h1 className="line-clamp-2 font-display text-2xl sm:text-3xl">{album.title}</h1>
           <Link
             to={`/artist/${album.artistSlug}`}
-            className="text-sm text-muted hover:underline"
+            className="truncate text-sm text-muted hover:underline"
           >
             {album.artistName}
           </Link>
@@ -120,7 +121,7 @@ export default function AlbumPage() {
               ))}
             </div>
           )}
-          <div className="mt-2 flex items-center gap-2">
+          <div className="mt-2 flex flex-wrap items-center gap-2">
             <button
               onClick={() => playable[0] && play(playable[0], playable)}
               disabled={!playable.length}

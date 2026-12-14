@@ -42,6 +42,10 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  main {
+    overflow-wrap: anywhere;
+  }
+
   ::selection {
     background: var(--text);
     color: var(--bg);

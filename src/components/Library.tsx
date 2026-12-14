@@ -96,7 +96,7 @@ export default function Library() {
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
             placeholder="новый плейлист"
-            className="min-w-0 flex-1 rounded-card border border-border bg-surface px-3 py-2 text-sm outline-none transition-colors focus:border-accent"
+            className="min-w-0 flex-1 basis-full rounded-card border border-border bg-surface px-3 py-2 text-sm sm:basis-48 outline-none transition-colors focus:border-accent"
           />
           <Checkbox
             checked={!newPublic}

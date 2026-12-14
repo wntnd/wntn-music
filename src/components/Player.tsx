@@ -445,9 +445,12 @@ const DISMISS_VELOCITY = 800;
 
 function FullPlayer({ onClose }: { onClose: () => void }) {
   const { current, isPlaying, currentTime, duration } = usePlayer();
-  const [showQueue, setShowQueue] = useState(false);
-  const [showLyrics, setShowLyrics] = useState(false);
+  const [panel, setPanel] = useState<"queue" | "lyrics" | null>(null);
   const [lyrics, setLyrics] = useState<string | null>(null);
+  const showQueue = panel === "queue";
+  const showLyrics = panel === "lyrics" && !!lyrics;
+  const compact = showQueue || showLyrics;
+  const toggleQueue = () => setPanel((p) => p === "queue" ? null : "queue");
 
   const sheetRef = useRef<HTMLDivElement>(null);
   const springRef = useRef<SpringHandle | null>(null);
@@ -458,11 +461,13 @@ function FullPlayer({ onClose }: { onClose: () => void }) {
   const trackId = current?.id;
   useEffect(() => {
     if (!trackId) return;
+    let active = true;
     setLyrics(null);
     trackApi
       .get(trackId)
-      .then((d) => setLyrics(d.lyrics?.content ?? null))
-      .catch(() => setLyrics(null));
+      .then((d) => active && setLyrics(d.lyrics?.content ?? null))
+      .catch(() => active && setLyrics(null));
+    return () => { active = false; };
   }, [trackId]);
 
   const apply = useCallback((y: number) => {
@@ -543,7 +548,7 @@ function FullPlayer({ onClose }: { onClose: () => void }) {
       <button
         onClick={onClose}
         aria-label="свернуть"
-        className="mx-auto mt-2 flex h-8 w-full max-w-[120px] shrink-0 items-center justify-center lg:hidden"
+        className="mx-auto mt-2 flex h-8 [@media(max-height:450px)]:mt-0 [@media(max-height:450px)]:h-6 w-full max-w-[120px] shrink-0 items-center justify-center lg:hidden"
       >
         <span className="h-1 w-10 rounded-full bg-muted/40" />
       </button>
@@ -555,19 +560,15 @@ function FullPlayer({ onClose }: { onClose: () => void }) {
         <IconChevronDown size={20} />
       </button>
 
-      <div className="flex min-h-0 flex-1 items-stretch justify-center gap-10 px-4 pb-4 lg:px-10 lg:py-6">
+      <div className={
+        "flex min-h-0 items-stretch justify-center gap-10 px-4 pb-4 lg:px-10 lg:py-6 " +
+        (compact ? "flex-none lg:flex-1" : "flex-1")
+      }>
         <div className="flex min-h-0 w-full max-w-sm flex-col items-center justify-center gap-5">
-          {/* The artwork gives up height first. Sized from its width it stayed a
-              full-width square however little room was left, and with the queue
-              open the block below it spilled over the queue instead. */}
-          {/* Two explicit sizes rather than a flexible one: a box cannot both
-              grow into the free height and stay square, and letting flex pick
-              turned the artwork into a letterbox. With the queue open on a
-              phone it steps aside to a thumbnail. */}
           <div
             className={
-              "group relative aspect-square shrink-0 " +
-              (showQueue ? "h-32 w-32 lg:h-auto lg:w-full" : "w-full")
+              "group relative aspect-square w-full max-w-[calc(100dvh-20rem)] shrink-0 [@media(max-height:610px)]:max-w-[min(11rem,calc(100dvh-20rem))] [@media(max-height:450px)]:hidden " +
+              (compact ? "hidden lg:block" : "")
             }
           >
             <img
@@ -579,21 +580,13 @@ function FullPlayer({ onClose }: { onClose: () => void }) {
                 if (!img.src.endsWith("/covers/default.jpg")) img.src = "/covers/default.jpg";
               }}
             />
-            {/* Controls float over the artwork, like the reference player — but
-                they need 288px of width, and with the queue open the artwork
-                shrinks well below that, so on narrow screens they move out. */}
-            <div
-              className={
-                (showQueue ? "hidden lg:grid" : "grid") +
-                " absolute inset-0 place-items-center rounded-card bg-gradient-to-t from-black/55 via-black/10 to-black/25"
-              }
-            >
+            <div className="absolute inset-0 grid place-items-center rounded-card [@media(max-height:610px)]:hidden bg-gradient-to-t from-black/55 via-black/10 to-black/25">
               <div className="[&_button]:text-white/80 [&_button:hover]:bg-white/15 [&_button:hover]:text-white">
                 <TransportControls size="lg" />
               </div>
             </div>
             <button
-              onClick={() => setShowQueue((q) => !q)}
+              onClick={toggleQueue}
               data-active={showQueue}
               aria-label="очередь"
               className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full bg-black/45 text-white/85 backdrop-blur transition-colors hover:bg-black/65 hover:text-white data-[active=true]:text-accent"
@@ -606,7 +599,7 @@ function FullPlayer({ onClose }: { onClose: () => void }) {
           </div>
 
           {/* title, seek bar and sheet toggles travel together as one block */}
-          <div className="flex w-full shrink-0 flex-col gap-3">
+          <div className="flex w-full shrink-0 flex-col gap-3 [@media(max-height:450px)]:gap-1">
             <div className="w-full text-center">
               <Link
                 to={trackPath(current)}
@@ -616,7 +609,7 @@ function FullPlayer({ onClose }: { onClose: () => void }) {
                 {current.title}
               </Link>
               <Link
-                to={`/artist/${slugify(current.author)}`}
+                to={`/artist/${current.authorSlug || slugify(current.author)}`}
                 onClick={onClose}
                 className="block truncate text-sm text-muted hover:underline"
               >
@@ -624,11 +617,11 @@ function FullPlayer({ onClose }: { onClose: () => void }) {
               </Link>
             </div>
 
-            <div className={(showQueue ? "hidden lg:block " : "") + "h-12 w-full"}>
+            <div className={(compact ? "hidden lg:block " : "") + "h-12 w-full [@media(max-height:610px)]:hidden"}>
               <AudioVisualizer playing={isPlaying} />
             </div>
 
-            <div className="flex w-full flex-col gap-1" data-noswipe>
+            <div className={compact ? "flex w-full flex-col gap-1 [@media(max-height:450px)]:hidden" : "flex w-full flex-col gap-1"} data-noswipe>
               <SeekBar tall />
               <div className="flex justify-between font-mono text-[11px] text-muted">
                 <span>{formatTime(currentTime)}</span>
@@ -636,20 +629,18 @@ function FullPlayer({ onClose }: { onClose: () => void }) {
               </div>
             </div>
 
-            {showQueue && (
-              <div className="flex justify-center lg:hidden">
-                <TransportControls size="lg" />
-              </div>
-            )}
+            <div className={"justify-center [@media(max-height:610px)]:flex " + (compact ? "flex lg:hidden" : "hidden")}>
+              <TransportControls size="lg" />
+            </div>
 
-            <div className="hidden md:block">
+            <div className="hidden md:block [@media(max-height:610px)]:hidden">
               <VolumeControl />
             </div>
 
             {/* phones: reach the queue and lyrics without hunting the artwork */}
-            <div className="flex w-full gap-2 lg:hidden">
+            <div className="flex w-full gap-2 lg:hidden [@media(max-height:450px)]:flex">
               <button
-                onClick={() => setShowQueue((q) => !q)}
+                onClick={toggleQueue}
                 data-active={showQueue}
                 className="flex flex-1 items-center justify-center gap-1.5 rounded-card border border-border bg-surface py-2.5 text-sm text-muted transition-colors active:scale-[0.98] data-[active=true]:text-accent"
               >
@@ -657,7 +648,7 @@ function FullPlayer({ onClose }: { onClose: () => void }) {
               </button>
               {lyrics && (
                 <button
-                  onClick={() => setShowLyrics((s) => !s)}
+                  onClick={() => setPanel(showLyrics ? null : "lyrics")}
                   data-active={showLyrics}
                   className="flex flex-1 items-center justify-center gap-1.5 rounded-card border border-border bg-surface py-2.5 text-sm text-muted transition-colors active:scale-[0.98] data-[active=true]:text-accent"
                 >
@@ -671,7 +662,7 @@ function FullPlayer({ onClose }: { onClose: () => void }) {
         {/* side panel: queue if toggled, otherwise lyrics when the track has them */}
         {showQueue ? (
           <div className="hidden min-h-0 w-full max-w-md lg:flex lg:flex-col">
-            <QueueList onClose={() => setShowQueue(false)} />
+            <QueueList onClose={() => setPanel(null)} />
           </div>
         ) : (
           lyrics && (
@@ -686,12 +677,12 @@ function FullPlayer({ onClose }: { onClose: () => void }) {
       {/* narrow screens get the queue and lyrics as sheets, one at a time */}
       {showQueue && (
         <div className="flex min-h-0 flex-1 flex-col lg:hidden" data-noswipe>
-          <QueueList onClose={() => setShowQueue(false)} />
+          <QueueList onClose={() => setPanel(null)} />
         </div>
       )}
       {!showQueue && showLyrics && lyrics && (
         <div
-          className="flex max-h-[38vh] flex-col gap-2 overflow-hidden px-4 pb-4 lg:hidden"
+          className="flex min-h-0 flex-1 flex-col gap-2 overflow-hidden px-4 pb-4 lg:hidden"
           data-noswipe
         >
           <h2 className="text-xs uppercase tracking-wide text-muted">текст</h2>

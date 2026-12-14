@@ -63,7 +63,7 @@ export default function UserPage() {
         ) : (
           <IconUserCircle size={72} className="text-muted" />
         )}
-        <div>
+        <div className="min-w-0">
           <h1 className="font-display text-2xl">
             {profile.displayName ?? profile.username}
             {profile.banned && (
